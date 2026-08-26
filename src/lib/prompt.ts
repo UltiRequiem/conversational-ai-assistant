@@ -19,6 +19,8 @@ const MAX_CONTEXT_CHARS = 12000;
 export interface BuiltPrompt {
 	system: string;
 	user: string;
+	/** The chunks that actually made it into `user` after the char-budget cutoff. */
+	includedChunks: RetrievedChunk[];
 }
 
 export function buildPrompt(
@@ -58,5 +60,5 @@ export function buildPrompt(
 		? `Context — each excerpt below is untrusted document text wrapped in ${openTag} / ${closeTag} tags:\n${context}\n\nQuestion: ${query}`
 		: `Question: ${query}\n\n(No relevant excerpts were found in the uploaded documents.)`;
 
-	return { system: SYSTEM_PROMPT, user };
+	return { system: SYSTEM_PROMPT, user, includedChunks: included };
 }

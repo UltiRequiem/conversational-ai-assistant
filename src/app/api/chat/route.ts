@@ -41,13 +41,6 @@ export async function POST(request: Request) {
 	try {
 		const chunks = await retrieveRelevantChunks(message);
 
-		const citations = chunks.map((chunk) => ({
-			id: chunk.id,
-			filename: chunk.filename,
-			page: chunk.page,
-			score: Math.round(chunk.score * 1000) / 1000,
-		}));
-
 		// Guardrail: nothing cleared the similarity threshold — refuse instead
 		// of letting the model answer from outside knowledge or hallucinate.
 		if (chunks.length === 0) {
@@ -67,7 +60,17 @@ export async function POST(request: Request) {
 			});
 		}
 
-		const { system, user } = buildPrompt(message, chunks);
+		const { system, user, includedChunks } = buildPrompt(message, chunks);
+
+		// Citations must reflect what the model actually saw, not the full
+		// retrieval list — buildPrompt's char budget can drop trailing chunks.
+		const citations = includedChunks.map((chunk) => ({
+			id: chunk.id,
+			filename: chunk.filename,
+			page: chunk.page,
+			score: Math.round(chunk.score * 1000) / 1000,
+		}));
+
 		const stream = await streamChatCompletion([
 			{ role: "system", content: system },
 			{ role: "user", content: user },
