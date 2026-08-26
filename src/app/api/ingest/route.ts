@@ -87,20 +87,30 @@ export async function POST(request: Request) {
 			chunksWithPage.map((chunk) => chunk.content),
 		);
 
-		const [document] = await db
-			.insert(schema.documents)
-			.values({ filename: file.name, mimeType: file.type })
-			.returning();
+		// One transaction so a failed chunk insert can't leave an orphaned
+		// document row with zero chunks — better-sqlite3 transactions are
+		// synchronous, so terminal methods (.all()/.run()) replace await here.
+		const document = db.transaction((tx) => {
+			const [doc] = tx
+				.insert(schema.documents)
+				.values({ filename: file.name, mimeType: file.type })
+				.returning()
+				.all();
 
-		await db.insert(schema.chunks).values(
-			chunksWithPage.map((chunk, i) => ({
-				documentId: document.id,
-				content: chunk.content,
-				embedding: embeddings[i],
-				chunkIndex: chunk.index,
-				page: chunk.page,
-			})),
-		);
+			tx.insert(schema.chunks)
+				.values(
+					chunksWithPage.map((chunk, i) => ({
+						documentId: doc.id,
+						content: chunk.content,
+						embedding: embeddings[i],
+						chunkIndex: chunk.index,
+						page: chunk.page,
+					})),
+				)
+				.run();
+
+			return doc;
+		});
 
 		return NextResponse.json({
 			documentId: document.id,
