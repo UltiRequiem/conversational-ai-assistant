@@ -26,6 +26,14 @@ ENV DATABASE_PATH=/app/data/sqlite.db
 # @xenova/transformers caches the embedding model here on first run (~90MB).
 ENV TRANSFORMERS_CACHE=/app/.cache/transformers
 
+# Run as non-root. If you bind-mount a host directory for the data volume
+# (`-v $(pwd)/data:/app/data`), make sure that host directory is writable by
+# this UID/GID (or run the container with a matching --user).
+RUN groupadd --system app && useradd --system --gid app --home /app app \
+	&& mkdir -p /app/data "$TRANSFORMERS_CACHE" \
+	&& chown -R app:app /app
+USER app
+
 VOLUME ["/app/data"]
 EXPOSE 3000
 
