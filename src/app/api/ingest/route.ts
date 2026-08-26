@@ -8,6 +8,11 @@ import { extractPages, isSupportedMimeType } from "@/lib/extract-text";
 export const runtime = "nodejs";
 
 const MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024; // 20MB
+// Ceilings on the ingest path itself — the file-size cap alone doesn't bound
+// page/chunk/embedding count (a dense text-heavy PDF under 20MB can still
+// produce thousands of chunks and an unbounded sequential embedding loop).
+const MAX_PAGES = 500;
+const MAX_CHUNKS = 2000;
 
 export async function POST(request: Request) {
 	// Reject oversized uploads off the Content-Length header before buffering
@@ -53,6 +58,13 @@ export async function POST(request: Request) {
 		const buffer = Buffer.from(await file.arrayBuffer());
 		const pages = await extractPages(buffer, file.type);
 
+		if (pages.length > MAX_PAGES) {
+			return NextResponse.json(
+				{ error: `Too many pages. Max is ${MAX_PAGES}.` },
+				{ status: 400 },
+			);
+		}
+
 		const chunksWithPage = pages.flatMap((page) =>
 			chunkText(page.text).map((chunk) => ({ ...chunk, page: page.page })),
 		);
@@ -60,6 +72,13 @@ export async function POST(request: Request) {
 		if (chunksWithPage.length === 0) {
 			return NextResponse.json(
 				{ error: "No extractable text found in this file" },
+				{ status: 400 },
+			);
+		}
+
+		if (chunksWithPage.length > MAX_CHUNKS) {
+			return NextResponse.json(
+				{ error: `Document produced too many chunks. Max is ${MAX_CHUNKS}.` },
 				{ status: 400 },
 			);
 		}
