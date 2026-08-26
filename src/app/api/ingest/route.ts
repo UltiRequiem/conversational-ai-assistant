@@ -65,9 +65,14 @@ export async function POST(request: Request) {
 			);
 		}
 
-		const chunksWithPage = pages.flatMap((page) =>
-			chunkText(page.text).map((chunk) => ({ ...chunk, page: page.page })),
-		);
+		// chunkText's own index always starts at 0, so without a second pass
+		// chunkIndex would collide across pages (page 1 chunk 0, page 2 chunk
+		// 0, ...) once persisted — reassign it as a document-global ordinal.
+		const chunksWithPage = pages
+			.flatMap((page) =>
+				chunkText(page.text).map((chunk) => ({ ...chunk, page: page.page })),
+			)
+			.map((chunk, index) => ({ ...chunk, index }));
 
 		if (chunksWithPage.length === 0) {
 			return NextResponse.json(
