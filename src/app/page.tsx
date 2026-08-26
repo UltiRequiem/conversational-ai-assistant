@@ -27,6 +27,7 @@ interface ChatMessage {
 	role: "user" | "assistant";
 	content: string;
 	citations?: Citation[];
+	truncated?: boolean;
 }
 
 function pluralize(count: number, word: string) {
@@ -111,16 +112,30 @@ export default function Home() {
 
 			const reader = response.body.getReader();
 			const decoder = new TextDecoder();
-			while (true) {
-				const { done, value } = await reader.read();
-				if (done) break;
-				const delta = decoder.decode(value, { stream: true });
+			try {
+				while (true) {
+					const { done, value } = await reader.read();
+					if (done) break;
+					const delta = decoder.decode(value, { stream: true });
+					setMessages((prev) => {
+						const next = [...prev];
+						const last = next[next.length - 1];
+						next[next.length - 1] = { ...last, content: last.content + delta };
+						return next;
+					});
+				}
+			} catch {
+				// Distinguish "cut off mid-answer" from "finished normally" —
+				// a dropped connection here previously looked identical to a
+				// clean stream close, so the UI showed a partial answer with
+				// no indication it wasn't the full response.
 				setMessages((prev) => {
 					const next = [...prev];
 					const last = next[next.length - 1];
-					next[next.length - 1] = { ...last, content: last.content + delta };
+					next[next.length - 1] = { ...last, truncated: true };
 					return next;
 				});
+				toast.error("Response was interrupted and may be incomplete.");
 			}
 		} catch {
 			toast.error("Failed to get a response");
@@ -239,6 +254,11 @@ function MessageBubble({ message }: { message: ChatMessage }) {
 			>
 				{message.content || <span className="text-muted-foreground">…</span>}
 			</div>
+			{message.truncated && (
+				<span className="text-muted-foreground text-xs italic">
+					Response was interrupted — may be incomplete.
+				</span>
+			)}
 			{message.citations && message.citations.length > 0 && (
 				<div className="flex flex-wrap gap-1">
 					{message.citations.map((citation, i) => (

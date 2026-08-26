@@ -54,7 +54,21 @@ function toTextDeltaStream(
 			// consumes a keep-alive comment or an empty-delta SSE event would
 			// silently stall the stream. Loop until we enqueue or close.
 			while (true) {
-				const { done, value } = await reader.read();
+				let done: boolean;
+				let value: Uint8Array | undefined;
+				try {
+					({ done, value } = await reader.read());
+				} catch (error) {
+					// A mid-stream connection drop rejects here rather than
+					// resolving done:true — without this, that's indistinguishable
+					// from OpenRouter finishing normally on the consuming end.
+					console.error("OpenRouter stream read failed:", error);
+					controller.error(
+						new Error("OpenRouter stream was interrupted", { cause: error }),
+					);
+					return;
+				}
+
 				if (done) {
 					controller.close();
 					return;
