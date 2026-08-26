@@ -194,7 +194,7 @@ Running this for real, at scale, on AWS/GCP/Azure/Cloudflare:
   matches the convention in my other projects.
 - Unit tests for the two files with actual logic worth testing:
   `lib/chunk.ts` (9 tests — empty doc, single-word doc, overlap math,
-  paragraph-boundary preference) and `lib/retrieve.ts` (12 tests — ranking
+  paragraph-boundary preference) and `lib/retrieve.ts` (11 tests — ranking
   order, threshold cutoff, topK capping). 20/20 passing.
 - Every route wrapped in try/catch with a real error response, not a bare
   500.
