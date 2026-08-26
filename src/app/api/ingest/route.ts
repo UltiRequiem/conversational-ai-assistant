@@ -10,6 +10,20 @@ export const runtime = "nodejs";
 const MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024; // 20MB
 
 export async function POST(request: Request) {
+	// Reject oversized uploads off the Content-Length header before buffering
+	// the body — `request.formData()` fully reads the multipart body (file
+	// bytes included) into memory, so checking `file.size` only after that
+	// call means the cap does nothing to bound memory use.
+	const contentLength = Number(request.headers.get("content-length"));
+	if (Number.isFinite(contentLength) && contentLength > MAX_FILE_SIZE_BYTES) {
+		return NextResponse.json(
+			{
+				error: `File too large. Max size is ${MAX_FILE_SIZE_BYTES / 1024 / 1024}MB.`,
+			},
+			{ status: 413 },
+		);
+	}
+
 	const formData = await request.formData();
 	const file = formData.get("file");
 
