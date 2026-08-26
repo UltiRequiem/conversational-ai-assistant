@@ -3,7 +3,11 @@ import { NextResponse } from "next/server";
 import { chunkText } from "@/lib/chunk";
 import { db, schema } from "@/lib/db/client";
 import { embedTexts } from "@/lib/embed";
-import { extractPages, isSupportedMimeType } from "@/lib/extract-text";
+import {
+	extractPages,
+	isSupportedMimeType,
+	UnsupportedEncodingError,
+} from "@/lib/extract-text";
 
 export const runtime = "nodejs";
 
@@ -123,6 +127,10 @@ export async function POST(request: Request) {
 			chunkCount: chunksWithPage.length,
 		});
 	} catch (error) {
+		if (error instanceof UnsupportedEncodingError) {
+			return NextResponse.json({ error: error.message }, { status: 400 });
+		}
+
 		console.error("Ingest error:", error);
 		return NextResponse.json(
 			{ error: "Failed to process file" },
