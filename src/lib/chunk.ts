@@ -25,9 +25,15 @@ export function chunkText(
 	options: ChunkOptions = {},
 ): TextChunk[] {
 	const chunkSize = options.chunkSize ?? DEFAULT_CHUNK_SIZE;
-	const overlap = Math.max(
-		0,
-		Math.floor(chunkSize * (options.overlapRatio ?? DEFAULT_OVERLAP_RATIO)),
+	// Clamp below chunkSize: if overlap ever reached chunkSize, `start = end -
+	// overlap` would stop advancing (or regress), looping until resource
+	// exhaustion. This keeps every iteration advancing by at least 1 word.
+	const overlap = Math.min(
+		Math.max(
+			0,
+			Math.floor(chunkSize * (options.overlapRatio ?? DEFAULT_OVERLAP_RATIO)),
+		),
+		chunkSize - 1,
 	);
 	const tolerance = Math.floor(chunkSize * BOUNDARY_TOLERANCE_RATIO);
 
